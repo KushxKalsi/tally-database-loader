@@ -174,6 +174,27 @@ class _database {
             }
         });
     }
+    isNumericFieldType(fieldType) {
+        return fieldType == 'number' || fieldType == 'logical' || fieldType == 'amount' || fieldType == 'quantity' || fieldType == 'rate';
+    }
+    // Fallback for numeric field whose value was not fetched from Tally as a plain number.
+    // A valid number is returned untouched, so this affects only the values which database would reject otherwise
+    //   blank => null | (-)5 => -5 | 5 Nos => 5 | any other text => 0
+    sanitizeNumber(value) {
+        value = value.trim();
+        if (/^-?\d+(\.\d+)?$/.test(value)) {
+            return value; //valid number
+        }
+        if (value == '' || value == 'ñ') {
+            return null;
+        }
+        let bracketSign = /^\(([-+])\)\s*(\d+\.?\d*)$/.exec(value); //sign enclosed in round braces
+        if (bracketSign) {
+            return (bracketSign[1] == '-' ? '-' : '') + bracketSign[2];
+        }
+        let numValue = parseFloat(value);
+        return isNaN(numValue) ? '0' : numValue.toString();
+    }
     convertCSV(content, lstFieldType, doubleQuote = false) {
         let lstLines = content.split(/\r\n/g);
         for (let r = 0; r < lstLines.length; r++) {
@@ -184,10 +205,14 @@ class _database {
             for (let c = 0; c < lstValues.length; c++) {
                 let targetFieldType = lstFieldType[c];
                 let targetFieldValue = lstValues[c];
+                if (r > 0 && targetFieldValue != 'ø' && this.isNumericFieldType(targetFieldType)) //skip header row and NULL placeholder
+                    targetFieldValue = this.sanitizeNumber(targetFieldValue) ?? '';
                 if (doubleQuote)
                     lstValues[c] = `"${targetFieldValue}"`;
                 else if (targetFieldType == 'text' || targetFieldType == 'date')
                     lstValues[c] = `"${targetFieldValue}"`;
+                else
+                    lstValues[c] = targetFieldValue;
             }
             lstLines[r] = lstValues.join(',');
         }
@@ -215,11 +240,9 @@ class _database {
                     else if (fieldType == 'text') { //Text
                         fieldValue = fieldRawValue;
                     }
-                    else if (fieldType == 'number' || fieldType == 'logical' || fieldType == 'amount' || fieldType == 'quantity' || fieldType == 'rate') { //Numeric
-                        fieldValue = parseFloat(fieldRawValue);
-                        if (isNaN(fieldValue)) {
-                            fieldValue = null;
-                        }
+                    else if (this.isNumericFieldType(fieldType)) { //Numeric
+                        let numericText = this.sanitizeNumber(fieldRawValue);
+                        fieldValue = numericText === null ? null : parseFloat(numericText);
                     }
                     else if (fieldType == 'date') {
                         fieldValue = fieldRawValue == '' ? null : new Date(fieldRawValue);
@@ -328,28 +351,8 @@ class _database {
                                 else if (targetFieldType == 'date') {
                                     lstValues[i] = targetFieldValue == 'ñ' ? 'NULL' : `'${targetFieldValue}'`;
                                 }
-                                else if (targetFieldType == 'number' || targetFieldType == 'amount' || targetFieldType == 'quantity' || targetFieldType == 'rate' || targetFieldType == 'logical') {
-                                    // Clean up numeric values - handle special cases like (-)5 which means -5
-                                    if (targetFieldValue.match(/^\([-+]\)\d+\.?\d*$/)) {
-                                        // Pattern like (-)5 or (+)5 - extract the sign and number
-                                        let sign = targetFieldValue.includes('-') ? '-' : '';
-                                        let numPart = targetFieldValue.replace(/[()+-]/g, '');
-                                        targetFieldValue = sign + numPart;
-                                    }
-                                    targetFieldValue = targetFieldValue.trim();
-                                    // Check if it's a valid number
-                                    if (targetFieldValue === '' || targetFieldValue === 'ñ') {
-                                        lstValues[i] = 'NULL';
-                                    }
-                                    else {
-                                        let numValue = parseFloat(targetFieldValue);
-                                        if (isNaN(numValue)) {
-                                            lstValues[i] = '0'; // Default to 0 for invalid numbers
-                                        }
-                                        else {
-                                            lstValues[i] = numValue.toString();
-                                        }
-                                    }
+                                else if (this.isNumericFieldType(targetFieldType)) {
+                                    lstValues[i] = this.sanitizeNumber(targetFieldValue) ?? 'NULL';
                                 }
                                 else
                                     ;
