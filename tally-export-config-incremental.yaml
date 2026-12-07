@@ -328,7 +328,7 @@ master:
           field: if $$IsEqual:$Category:$$SysName:NotApplicable then "" else $Category
           type: text
         - name: _category
-          field: if $$IsEqual:$Category:$$SysName:NotApplicable then "" else $Guid:StockCategory:$Parent
+          field: if $$IsEqual:$Category:$$SysName:NotApplicable then "" else $Guid:StockCategory:$Category
           type: text
         - name: alias
           field: OnlyAlias
