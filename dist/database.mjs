@@ -323,7 +323,8 @@ class _database {
                     let txtCSV = fs.readFileSync(csvFile, 'utf-8');
                     let lstLines = txtCSV.split(/\r\n/g);
                     let fieldList = lstLines.shift() || ''; //extract header
-                    fieldList = fieldList.replace(/\t/g, ','); //replace tab with comma for header
+                    //replace tab with comma for header; MySQL/MariaDB names are backtick-quoted because MariaDB 12.3 reserves CONVERSION (mst_uom, mst_stock_item)
+                    fieldList = this.config.technology == 'mysql' ? fieldList.split('\t').map(f => '`' + f + '`').join(',') : fieldList.replace(/\t/g, ',');
                     while (lstLines.length) { //loop until row is found
                         let insertVerb = 'insert into';
                         if (this.config.technology == 'mysql')
@@ -965,7 +966,7 @@ class _database {
             try {
                 await conn.connect();
                 let values = lstTableData.map(row => targetTable.fields.map(field => row[field.name]));
-                let sqlQuery = `insert into ${targetTable.name} (${targetTable.fields.map(f => f.name).join(',')}) values ?`;
+                let sqlQuery = `insert into ${targetTable.name} (${targetTable.fields.map(f => '`' + f.name + '`').join(',')}) values ?`; //backtick-quoted: CONVERSION is reserved in MariaDB 12.3
                 let [result] = await conn.query(sqlQuery, [values]);
                 resolve(result.affectedRows || 0);
             }

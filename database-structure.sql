@@ -68,7 +68,7 @@ create table mst_uom
  is_simple_unit tinyint,
  base_units nvarchar(1024),
  additional_units nvarchar(1024),
- conversion decimal(15,4)
+ `conversion` decimal(15,4)
 );
 
 create table mst_godown
@@ -105,7 +105,7 @@ create table mst_stock_item
  part_number nvarchar(256),
  uom nvarchar(32),
  alternate_uom nvarchar(32),
- conversion decimal(15,4),
+ `conversion` decimal(15,4),
  opening_balance decimal(15,4),
  opening_rate decimal(15,4),
  opening_value decimal(17,2),
